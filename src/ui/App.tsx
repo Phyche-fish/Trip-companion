@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Lightbulb, MapPinned, Plus, Users } from 'lucide-react';
 import type { Op, Plan, PlanData, TripData } from '../domain/types';
-import { fromBundle, toBundle } from '../data/bundle';
+import { fromBundle, readUpdate, toBundle } from '../data/bundle';
 import { arrange } from '../domain/arrange';
 import { blankPlan, newId } from '../domain/sample';
 import { todayIndex } from '../domain/time';
@@ -104,7 +104,15 @@ export function App() {
 
   async function importTrip(f: File): Promise<string | null> {
     try {
-      const { tripId, items } = fromBundle(await f.text());
+      const text = await f.text(), up = trip && readUpdate(text, trip, plans);
+      if (up === 'other trip') return 'That update is for a different trip. Open that trip first, then try again.';
+      if (up) {
+        if (up.ops.length && !(await app.save(up.ops))) return "That didn't save. Try again.";
+        setOpen(null); setTab('plan');
+        say(up.ops.length ? `${up.name}: ${up.added} added, ${up.changed} changed` : 'Your trip already has this update', up.ops.length ? () => void app.save(up.undo) : undefined);
+        return null;
+      }
+      const { tripId, items } = fromBundle(text);
       if (!(await app.save(items.map((i) => ({ id: i.id, kind: i.kind, patch: { ...i.data } }))))) return "That didn't save. Try again.";
       app.openTrip(tripId); setOpen(null); setTab('plan'); say('Trip added'); return null;
     } catch { return "That file isn't a trip from this app."; }

@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { arrange } from '../src/domain/arrange';
 import { openStore } from '../src/data/store';
 import { checkProject, inviteLink, newCode, readInvite } from '../src/data/family';
-import { fromBundle, toBundle } from '../src/data/bundle';
+import { fromBundle, readUpdate, toBundle } from '../src/data/bundle';
 import { mapQuery } from '../src/domain/maps';
-import { sampleItems } from '../src/domain/sample';
+import { blankPlan, sampleItems } from '../src/domain/sample';
 const s = (id: string, start: number, dur = 60) => ({ id, start, dur });
 const fit = (...a: Parameters<typeof arrange>) => { const r = arrange(...a); return r && Object.fromEntries(r); };
 
@@ -57,4 +57,15 @@ it('looks up places by city and name, and journeys by address', () => {
   const p = { title: '', place: '', titleZh: '绿波廊', placeZh: '上海市黄浦区豫园路115号', category: 'food' as const };
   expect(mapQuery(p)!.q).toBe('上海市 绿波廊');
   expect(mapQuery({ ...p, titleZh: '上海虹桥 到 杭州东', placeZh: '上海市闵行区上海虹桥站', category: 'transit' })!.q).toBe('上海市闵行区上海虹桥站');
+});
+
+describe('update files', () => {
+  const trip = { id: 't', title: 'T', startDate: '2027-01-01', dayCount: 3, tz: 'Asia/Shanghai' };
+  const plan = (id: string, titleZh: string, start: number, done = false) => ({ ...blankPlan('t', { titleZh, start, done }), id });
+  const file = JSON.stringify({ app: 'trip-companion', update: { name: 'U', startDate: '2027-01-01' }, change: [{ titleZh: '甲', start: 600, set: { start: 660 } }], add: [{ day: 1, start: 540, dur: 60, titleZh: '乙' }] });
+  const run = (plans: ReturnType<typeof plan>[]) => { const r = readUpdate(file, trip, plans); if (!r || typeof r === 'string') throw new Error('refused'); return r; };
+  it('changes and adds', () => expect(run([plan('a', '甲', 600)])).toMatchObject({ added: 1, changed: 1 }));
+  it('leaves plans people moved or ticked', () => { expect(run([plan('a', '甲', 615)]).changed).toBe(0); expect(run([plan('a', '甲', 600, true)]).changed).toBe(0); });
+  it('does nothing the second time', () => expect(run([plan('a', '甲', 660), { ...plan('b', '乙', 900), day: 2 }]).ops).toEqual([]));
+  it('refuses another trip', () => expect(readUpdate(file, { ...trip, startDate: '2027-02-01' }, [])).toBe('other trip'));
 });

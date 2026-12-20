@@ -26,7 +26,7 @@ export function TripSheet({ trip, trips, shared, losing, onClose, onSave, onOpen
       {!isNew && <><h3>Your trips</h3>
         <ul className="trips">{trips.map((x) => <li key={x.id}><button type="button" aria-current={x.id === trip?.id || undefined} onClick={() => onOpen(x.id)}><strong>{x.title}</strong><span>{dayLabel(x.startDate, { day: 'numeric', month: 'short', year: 'numeric' })}, {x.dayCount} {x.dayCount === 1 ? 'day' : 'days'}</span></button></li>)}</ul>
         <button type="button" className="btn" onClick={() => { const b = blankTrip(); setT(b); setDays(String(b.dayCount)); setIsNew(true); setError(''); }}>New trip</button>
-        <label className="btn file">Add a trip from a file<input type="file" accept=".json,application/json" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setError((await onImport(f)) ?? ''); }} /></label>
+        <label className="btn file">Add a trip or update from a file<input type="file" accept=".json,application/json" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setError((await onImport(f)) ?? ''); }} /></label>
         <button type="button" className="btn" onClick={onExport}>Save a copy of this trip</button>
         {sure ? <div className="confirm"><p>Delete "{trip!.title}" and all its plans{shared ? ' for everyone in the family' : ''}?</p><div className="foot-row"><button type="button" className="btn" onClick={() => setSure(false)}>Keep it</button><button type="button" className="btn danger" onClick={() => onDelete(trip!.id)}>Delete trip</button></div></div>
           : <button type="button" className="btn danger" onClick={() => setSure(true)}>Delete this trip</button>}</>}
