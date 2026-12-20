@@ -18,7 +18,7 @@ export function sampleItems(): Item[] {
   plan(0, 1230, 30, 'hotel', 'Check in', '酒店办理入住');
   plan(1, 540, 120, 'sight', 'Yu Garden', '豫园', { place: 'Huangpu District, Shanghai', placeZh: '上海市黄浦区豫园' }, ['Mum', 'Can we get there early, before the crowds?'], ['Dad', 'Happy with 9.']);
   plan(1, 690, 75, 'food', 'Soup dumplings', '小笼包');
-  plan(1, 795, 90, 'buffer', 'Rest at the hotel');
+  plan(1, 795, 90, 'buffer', 'Rest at the hotel', '回酒店休息');
   plan(1, 930, 105, 'sight', 'Walk along Wukang Road', '武康路');
   plan(1, 1080, 90, 'sight', 'The Bund at dusk', '外滩', { place: 'Zhongshan East 1st Road', placeZh: '上海市黄浦区中山东一路', notes: 'Stay for the lights across the river.' });
   plan(2, 540, 270, 'transit', 'Fast train to Beijing', '上海虹桥站 到 北京南站', {}, ['Dad', 'Bring snacks for the train.']);

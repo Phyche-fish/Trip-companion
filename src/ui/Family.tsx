@@ -13,12 +13,13 @@ async function toClipboard(text: string) { try { await navigator.clipboard.write
 
 export function FamilyTab({ app, say, onStart, onJoin, onOpen }: { app: AppState; say: (t: string) => void; onStart: () => void; onJoin: () => void; onOpen: (id: string) => void }) {
   const { family, people, me, trouble, waiting, comments, plans } = app;
-  const [name, setName] = useState(me.name), [sure, setSure] = useState(false), [link, setLink] = useState('');
+  const [name, setName] = useState(me.name), [sure, setSure] = useState(false), [out, setOut] = useState(''), [link, setLink] = useState('');
   async function invite(f: Family) {
     const url = inviteLink(f, base());
     if (navigator.share) { try { await navigator.share({ title: 'Our trip plan', url }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; } }
     if (await toClipboard(url)) say('Invite link copied'); else setLink(url);
   }
+  const host = people.some((p) => p.host), iAmHost = people.some((p) => p.id === me.id && p.host);
   const titleOf = (c: Comment) => { const p = plans.find((x: Plan) => x.id === c.planId); return p ? p.title || p.titleZh : null; };
   const recent = [...comments].reverse().filter(titleOf).slice(0, 30);
   return (
@@ -30,7 +31,10 @@ export function FamilyTab({ app, say, onStart, onJoin, onOpen }: { app: AppState
           : <div className="stack"><button type="button" className="btn primary" onClick={onJoin}>Join with a family link</button><button type="button" className="btn" onClick={onStart}>Set up sharing for my family</button></div>}
       </> : <>
         <p className="lede" role="status">{trouble ? EXPLAIN[trouble] : waiting ? `Sending ${waiting} ${waiting === 1 ? 'change' : 'changes'}` : 'Up to date. Everyone sees changes within a few seconds.'}</p>
-        <ul className="people">{people.map((p) => <li key={p.id}><Face name={p.name} />{p.name}{p.id === me.id && ' (you)'}</li>)}</ul>
+        <ul className="people">{people.map((p) => <li key={p.id}><Face name={p.name} /><span>{p.name}{p.id === me.id && ' (you)'}{p.host && <small>Host</small>}</span>
+          {iAmHost && p.id !== me.id && out !== p.id && <button type="button" className="btn danger" aria-label={`Remove ${p.name}`} onClick={() => setOut(p.id)}>Remove</button>}
+          {out === p.id && <div className="confirm"><p>Remove {p.name}? The plan disappears from their phone. Their comments stay, and they can come back with the family link.</p><div className="foot-row"><button type="button" className="btn" onClick={() => setOut('')}>Keep</button><button type="button" className="btn danger" onClick={async () => { if (await app.removePerson(p.id)) { setOut(''); say(`${p.name} was removed`); } }}>Remove</button></div></div>}</li>)}</ul>
+        {!host && people.some((p) => p.id === me.id) && <div className="stack"><button type="button" className="btn" onClick={async () => { if (await app.beHost()) say("You're the host"); }}>Make me the host</button><p className="hint">The host can remove people. Only the person organising the trip should tap this.</p></div>}
         <div className="stack"><button type="button" className="btn primary" onClick={() => invite(family)}>Invite someone</button>
           {link && <label>Copy this link<textarea readOnly rows={4} value={link} onFocus={(e) => e.target.select()} /></label>}
           <p className="hint">Anyone with the link can see and change the plan, so only send it to family.</p></div>

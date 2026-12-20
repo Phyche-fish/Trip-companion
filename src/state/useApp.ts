@@ -29,7 +29,7 @@ function describe(incoming: Item[], before: Map<string, Item>, me: string, nameO
   const title = (id: string) => { const p = incoming.find((i) => i.id === id) ?? before.get(id); return p?.kind === 'plan' ? p.data.title || p.data.titleZh : 'a plan'; };
   const talk = news.find((i) => i.kind === 'comment' && !i.data.deleted);
   if (talk?.kind === 'comment') return `${talk.data.name} commented on ${title(talk.data.planId)}`;
-  if (last.kind === 'person') return before.has(last.id) ? null : `${last.data.name} joined`;
+  if (last.kind === 'person') return last.data.removed ? `${last.data.name} was removed` : before.has(last.id) && !before.get(last.id)!.data.deleted ? null : `${last.data.name} joined`;
   if (news.length > 1) return `${who} changed the plan`;
   if (last.kind === 'trip') return `${who} changed the trip details`;
   if (last.kind !== 'plan') return null;
@@ -66,6 +66,13 @@ export function useApp(say: (text: string) => void) {
       if (keys.length || r.items.length || r.rev !== since) {
         await cur.store.settle(keys, r.items, r.rev);
         const items = await cur.store.items();
+        if (items.some((i) => i.kind === 'person' && i.id === cur.me.id && i.data.removed)) { // the host removed this phone
+          const fresh = sampleItems();
+          await cur.store.reset(fresh, { family: null, since: 0 });
+          setTrouble(null); setWaiting(0); put({ family: null, items: fresh });
+          say('The host removed you from the family plan');
+          return true;
+        }
         put({ items });
         if (since > 0) {
           const names = new Map(items.flatMap((i) => (i.kind === 'person' ? [[i.id, i.data.name] as const] : [])));
@@ -111,7 +118,7 @@ export function useApp(say: (text: string) => void) {
     } catch { say("That didn't save. Check your phone has free space, then try again."); return false; }
   }, [put, sync, say]);
 
-  const person = (me: Me): Item => ({ id: me.id, kind: 'person', data: { name: me.name, by: me.id } });
+  const person = (me: Me): Item => ({ id: me.id, kind: 'person', data: { name: me.name, by: me.id, removed: false, deleted: false } });
   const rename = async (name: string) => {
     const cur = ref.current!, me = { ...cur.me, name: name.trim() };
     await cur.store.set('me', me); put({ me });
@@ -123,7 +130,7 @@ export function useApp(say: (text: string) => void) {
     const keep = cur.items.filter((i) => i.kind !== 'person' && !i.data.deleted && !(i.kind === 'trip' ? skip.has(i.id) : skip.has(i.data.tripId)));
     await createFamily(f);
     await cur.store.reset([], { me, family: f, since: 0 });
-    await cur.store.apply([person(me), ...keep].map((i) => ({ id: i.id, kind: i.kind, patch: { ...i.data } })), true);
+    await cur.store.apply([person(me), ...keep].map((i) => ({ id: i.id, kind: i.kind, patch: { ...i.data, ...(i.id === me.id && { host: true }) } })), true);
     put({ me, family: f, items: await cur.store.items() });
   };
   const join = async (f: Family, name: string, bringMine: boolean) => {
@@ -135,6 +142,9 @@ export function useApp(say: (text: string) => void) {
     await cur.store.apply([person(me), ...mine].map((i) => ({ id: i.id, kind: i.kind, patch: { ...i.data } })), true);
     put({ me, family: f, items: await cur.store.items() });
   };
+  const beHost = () => save([change('person', ref.current!.me.id, { host: true })]);
+  /** Their phone drops the plan the next time the app is open. The invite link itself keeps working. */
+  const removePerson = (id: string) => save([change('person', id, { removed: true, deleted: true, host: false })]);
   const leave = async () => {
     const cur = ref.current!;
     await cur.store.reset(cur.items, { family: null, since: 0 });
@@ -157,6 +167,6 @@ export function useApp(say: (text: string) => void) {
     return { trips, trip, people, plans: plans.filter((p) => p.tripId === trip?.id), comments: comments.filter((c) => c.tripId === trip?.id) };
   }, [b?.items, b?.current]);
 
-  return { ready: !!b, fatal, ...view, me: b?.me ?? { id: '', name: '' }, family: family ?? null, durable: b?.store.durable ?? true, trouble, waiting, save, rename, startFamily, join, leave, openTrip };
+  return { ready: !!b, fatal, ...view, me: b?.me ?? { id: '', name: '' }, family: family ?? null, durable: b?.store.durable ?? true, trouble, waiting, save, rename, startFamily, join, leave, openTrip, beHost, removePerson };
 }
 export type AppState = ReturnType<typeof useApp>;

@@ -1,21 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Lightbulb, Plus, Users } from 'lucide-react';
+import { CalendarDays, Lightbulb, MapPinned, Plus, Users } from 'lucide-react';
 import type { Op, Plan, PlanData, TripData } from '../domain/types';
 import { fromBundle, toBundle } from '../data/bundle';
 import { arrange } from '../domain/arrange';
 import { blankPlan, newId } from '../domain/sample';
 import { todayIndex } from '../domain/time';
 import { change, useApp } from '../state/useApp';
-import { useOffline } from '../state/useOffline';
+import { useAutoUpdate } from '../state/useOffline';
 import { CATEGORIES } from './categories';
 import { DayBoard } from './DayBoard';
 import { FamilyTab, JoinSheet, StartSheet } from './Family';
 import { Header } from './Header';
+import { MapTab } from './MapTab';
 import { Overview } from './Overview';
 import { PlanEdit, PlanView } from './PlanSheet';
 import { TripSheet } from './TripSheet';
 
-const TABS = [['plan', 'Plan', CalendarDays], ['ideas', 'Ideas', Lightbulb], ['family', 'Family', Users]] as const;
+const TABS = [['plan', 'Plan', CalendarDays], ['map', 'Map', MapPinned], ['ideas', 'Ideas', Lightbulb], ['family', 'Family', Users]] as const;
 type Tab = (typeof TABS)[number][0];
 type Open = { kind: 'view'; id: string } | { kind: 'edit'; id: string; data: PlanData; isNew: boolean } | { kind: 'trip' } | { kind: 'start' } | { kind: 'join'; link: string } | null;
 interface Toast { text: string; undo?: () => void }
@@ -29,7 +30,8 @@ export function App() {
     timer.current = window.setTimeout(() => setToast(null), undo ? 7000 : 4000);
   }, []);
   const tell = useCallback((text: string) => say(text), [say]);
-  const app = useApp(tell), offline = useOffline();
+  const app = useApp(tell);
+  useAutoUpdate();
   const { trip, plans, comments, me } = app;
   const [tab, setTab] = useState<Tab>('plan'), [day, setDay] = useState<number | null>(0), [over, setOver] = useState<number | null>(null);
   const [open, setOpen] = useState<Open>(() => (location.hash.startsWith('#join=') ? { kind: 'join', link: location.href } : null));
@@ -108,7 +110,7 @@ export function App() {
 
   return (
     <div className="app">
-      {trip ? <Header trip={trip} plans={plans} day={day} over={over} showDays={tab === 'plan'} onDay={setDay} onTrip={() => setOpen({ kind: 'trip' })} /> : <header className="top"><div className="top-row"><h1>Trip Companion</h1></div></header>}
+      {trip ? <Header trip={trip} plans={plans} day={day} over={over} showDays={tab === 'plan' || tab === 'map'} onDay={setDay} onTrip={() => setOpen({ kind: 'trip' })} /> : <header className="top"><div className="top-row"><h1>Trip Companion</h1></div></header>}
       {tab === 'plan' && trip && day !== null && hint && <div className="hintbar"><p>Hold a bubble, then drag it up or down. Pull its bottom edge to give it more or less time.</p><button type="button" onClick={() => { remember('tc-hint', 'done'); setHint(false); }}>Got it</button></div>}
       <main ref={scroller}>
         {!app.durable && <p className="notice">Changes won't be kept. This browser has blocked storage.</p>}
@@ -116,16 +118,16 @@ export function App() {
           : day === null ? <>{trip.isSample && <p className="notice">This is a sample trip. Change anything you like.</p>}<Overview trip={trip} plans={plans} talk={talk} onDay={setDay} onOpen={(p) => setOpen({ kind: 'view', id: p.id })} onTick={tick} /></>
           : <DayBoard key={trip.id} trip={trip} day={day} plans={plans} talk={talk} onOpen={(p) => setOpen({ kind: 'view', id: p.id })} onAddAt={(s) => add(day, s)} onTick={tick} onOver={setOver}
               onMove={(ops, text) => { remember('tc-hint', 'done'); setHint(false); void act(ops, text); }} onNoRoom={() => say("That doesn't fit before midnight")} />)}
+        {tab === 'map' && trip && <MapTab trip={trip} plans={plans} day={day} onOpen={(p) => setOpen({ kind: 'view', id: p.id })} />}
         {tab === 'ideas' && <section className="plain"><h2>Ideas</h2><p className="lede">{ideas.length ? "Places you'd like to fit in somewhere." : 'Save restaurants, rainy-day places and maybes here.'}</p>
           <ul className="ideas">{ideas.map((p) => { const { tone, Icon, label } = CATEGORIES[p.category]; return <li key={p.id} className={`tone-${tone}`}>
             <button type="button" className="idea" onClick={() => setOpen({ kind: 'view', id: p.id })}><span className="dot"><Icon size={17} aria-label={label} /></span><span><strong>{p.title || p.titleZh}</strong>{p.title && p.titleZh && <span className="zh" lang="zh-CN">{p.titleZh}</span>}{p.notes && <span className="note">{p.notes}</span>}</span></button>
             <button type="button" className="btn" onClick={() => edit(p, true)}>Add to a day</button></li>; })}</ul></section>}
         {tab === 'family' && <FamilyTab app={app} say={tell} onStart={() => setOpen({ kind: 'start' })} onJoin={() => setOpen({ kind: 'join', link: '' })} onOpen={(id) => setOpen({ kind: 'view', id })} />}
       </main>
-      {trip && tab !== 'family' && <button type="button" className="fab" onClick={() => add(tab === 'ideas' ? null : day ?? 0)} aria-label={tab === 'ideas' ? 'Add an idea' : 'Add a plan'}><Plus size={28} /></button>}
+      {trip && tab !== 'family' && tab !== 'map' && <button type="button" className="fab" onClick={() => add(tab === 'ideas' ? null : day ?? 0)} aria-label={tab === 'ideas' ? 'Add an idea' : 'Add a plan'}><Plus size={28} /></button>}
       <nav className="tabs" aria-label="Main">{TABS.map(([id, label, Icon]) => <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}><span><Icon size={23} aria-hidden />{id === 'family' && app.trouble && <i aria-label="Not connected" />}</span>{label}</button>)}</nav>
-      <div className="toasts" role="status">{toast ? <div className="toast"><span>{toast.text}</span>{toast.undo && <button type="button" onClick={() => { toast.undo!(); setToast(null); }}>Undo</button>}</div>
-        : offline.updateReady && <div className="toast"><span>A new version is ready</span><button type="button" onClick={offline.restart}>Restart</button></div>}</div>
+      <div className="toasts" role="status">{toast ? <div className="toast"><span>{toast.text}</span>{toast.undo && <button type="button" onClick={() => { toast.undo!(); setToast(null); }}>Undo</button>}</div> : null}</div>
 
       {viewed && trip && <PlanView key={viewed.id} trip={trip} plan={viewed} comments={comments.filter((c) => c.planId === viewed.id)} people={app.people} me={me} say={tell} onClose={close} onEdit={() => edit(viewed, true)} onTick={(d) => tick(viewed, d)} onName={app.rename}
         onComment={(text, name) => app.save([change('comment', newId(), { tripId: trip.id, planId: viewed.id, text, name, at: Date.now() })])} onUncomment={(c) => void app.save([change('comment', c.id, { deleted: true })])} />}

@@ -21,7 +21,7 @@ const time = (p, t) => bubble(p, t).locator('.time').innerText().then((s) => s.s
 async function drag(p, loc, dy, { hold = 300, pause, to } = {}) {
   await loc.evaluate((e) => { const r = e.getBoundingClientRect(); if (r.top < 240 || r.bottom > 640) e.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(80);
   const r = await loc.boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2;
-  await touch(p, 'touchStart', x, y); await p.waitForTimeout(hold);
+  dy = dy * 2 / 1.5; await touch(p, 'touchStart', x, y); await p.waitForTimeout(hold);
   const tx = to?.x ?? x, ty = to?.y ?? y + dy;
   for (let i = 1; i <= 12; i++) { await touch(p, 'touchMove', x + (tx - x) * i / 12, y + (ty - y) * i / 12); await p.waitForTimeout(16); }
   if (pause) await pause(); await touch(p, 'touchEnd'); await p.waitForTimeout(450);
@@ -67,6 +67,13 @@ await bubble(kid, 'Nap time').locator('.body').click(); await kid.getByRole('but
 await mum.getByRole('button', { name: 'All', exact: true }).click(); await shot(mum, 'i-all'); await tab(mum, 'Ideas'); await shot(mum, 'j-ideas'); await mum.getByRole('button', { name: 'Add to a day' }).first().click(); await shot(mum, 'k-edit'); await mum.keyboard.press('Escape'); await tab(mum, 'Family'); await shot(mum, 'l-family'); assert.deepEqual(await small(mum), []);
 await mum.getByRole('button', { name: 'Trip details' }).click(); await mum.getByRole('button', { name: 'Delete this trip' }).click(); await mum.getByRole('button', { name: 'Delete trip', exact: true }).click(); await mum.getByRole('button', { name: 'Undo' }).click(); await tab(mum, 'Plan'); await mum.getByRole('heading', { name: 'Shanghai and Beijing' }).waitFor(); ok('deleting a trip can be undone');
 await mum.getByRole('button', { name: 'Trip details' }).click(); await mum.getByRole('button', { name: 'New trip' }).click(); await mum.getByLabel('Trip name').fill('Xi’an'); await mum.getByRole('button', { name: 'Create trip' }).click(); await mum.getByRole('heading', { name: 'Xi’an' }).waitFor(); await mum.getByRole('button', { name: /^Day 1/ }).first().click(); await shot(mum, 'm-empty');
+await tab(mum, 'Family');
+assert.equal(await kid.evaluate(() => 0), 0); await tab(kid, 'Family'); assert.equal(await kid.getByRole('button', { name: /^Remove/ }).count(), 0); ok('only the host sees Remove');
+await mum.getByRole('button', { name: 'Remove Leo' }).click(); await shot(mum, 'n-remove'); await mum.getByRole('button', { name: 'Remove', exact: true }).click();
+await kid.getByText('The host removed you').waitFor({ timeout: 9000 }); await kid.getByRole('button', { name: 'Join with a family link' }).waitFor(); await tab(kid, 'Plan'); assert.equal(await kid.getByText('Nap time').count(), 0); assert.equal(await mum.locator('.people li').count(), 1); ok('removing someone takes the plan off their phone');
+await tab(kid, 'Family'); await kid.getByRole('button', { name: 'Join with a family link' }).click(); await kid.getByLabel('Family link').fill(link); await kid.getByRole('button', { name: 'Join', exact: true }).click(); await mum.locator('.people li', { hasText: 'Leo' }).waitFor({ timeout: 9000 }); await kid.waitForTimeout(4000); assert.equal(await kid.locator('.people li').count(), 2); ok('they can come back with the same link');
+await query("update tc_items set data = data - 'host' where kind='person'"); await query('update tc_families set rev = rev + 1'); await query('update tc_items i set rev = f.rev from tc_families f where f.id = i.family_id'); // a family made by the previous version
+await mum.getByRole('button', { name: 'Make me the host' }).click({ timeout: 9000 }); await mum.getByRole('button', { name: 'Remove Leo' }).waitFor(); ok('an existing family can choose its host');
 for (const p of [mum, kid]) assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 // 8 phones pushing at once lose nothing
 const code = JSON.parse(Buffer.from(link.split('#join=')[1], 'base64url'))[2];

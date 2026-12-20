@@ -70,6 +70,7 @@ export function PlanEdit({ trip, plans, plan, id, isNew, onClose, onSave, onDele
       {error && <p className="error" role="alert">{error}</p>}
       <div className="foot-row">{!isNew && <button type="button" className="btn danger" onClick={onDelete}>Delete</button>}<button type="button" className="btn primary" onClick={save} disabled={busy}>Save</button></div></>}>
       <label>Name<input value={p.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} autoComplete="off" /></label>
+      <label>Name in Chinese<input lang="zh-CN" value={p.titleZh} maxLength={120} onChange={(e) => set({ titleZh: e.target.value })} autoComplete="off" /></label>
       <fieldset className="cats"><legend>Type</legend>{(Object.keys(CATEGORIES) as Category[]).map((k) => { const { label, tone, Icon } = CATEGORIES[k]; return (
         <label key={k} className={`cat tone-${tone}`}><input type="radio" name="cat" checked={p.category === k} onChange={() => set({ category: k })} /><Icon size={18} aria-hidden /> {label}</label>); })}</fieldset>
       <label>Day<select value={p.day ?? ''} onChange={(e) => set({ day: e.target.value === '' ? null : Number(e.target.value) })}>
@@ -79,7 +80,6 @@ export function PlanEdit({ trip, plans, plan, id, isNew, onClose, onSave, onDele
         <label>Starts<input type="time" value={clock(p.start)} onChange={(e) => { const m = parseClock(e.target.value); if (m !== null) set({ start: m }); }} /></label>
         <label>Takes<select value={p.dur} onChange={(e) => set({ dur: Number(e.target.value) })}>{[...new Set([...DURS, p.dur])].sort((a, b) => a - b).map((d) => <option key={d} value={d}>{formatDur(d)}</option>)}</select></label></div>
         <p className="hint">Ends at {clock(p.start + p.dur)}.{hit && ` It starts before ${hit.title || hit.titleZh} ends.`}</p></>}
-      <label>Name in Chinese<input lang="zh-CN" value={p.titleZh} maxLength={120} onChange={(e) => set({ titleZh: e.target.value })} autoComplete="off" /></label>
       <label>Address<input value={p.place} maxLength={300} onChange={(e) => set({ place: e.target.value })} autoComplete="off" /></label>
       <label>Address in Chinese<input lang="zh-CN" value={p.placeZh} maxLength={300} onChange={(e) => set({ placeZh: e.target.value })} autoComplete="off" /></label>
       <label>Notes<textarea rows={4} maxLength={4000} value={p.notes} onChange={(e) => set({ notes: e.target.value })} /></label>

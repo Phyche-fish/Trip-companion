@@ -8,7 +8,7 @@ import { CATEGORIES } from './categories';
 import { Tick } from './Tick';
 import { useNow } from './useNow';
 
-const PX = 1.5; // screen pixels per minute: half an hour is a comfortable 45px
+const PX = 2; // screen pixels per minute: half an hour still fits a name, its Chinese name and the time
 const HOLD = 230; // ms a finger rests on a bubble before it lifts; less than that is a scroll
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const snap = (v: number) => Math.round(v / SNAP) * SNAP;
@@ -144,10 +144,10 @@ export function DayBoard({ trip, day, plans, talk, onOpen, onAddAt, onTick, onMo
         const top = mine && !drag.size ? drag.top : at, h = dur * PX - 4;
         const { tone, Icon, label } = CATEGORIES[p.category], n = talk.get(p.id) ?? 0;
         const clash = !drag && p.start < reach; reach = Math.max(reach, p.start + p.dur);
-        const fits = h < 62 ? ' slim' : h >= 88 ? ' tall' : '';
+        const fits = h < 80 ? ' slim' : '';
         return (
           <article key={p.id} className={`bubble tone-${tone}${fits}${p.done ? ' done' : ''}${mine ? ' lifted' : ''}${clash ? ' clash' : ''}${mine && drag.over !== null ? ' leaving' : ''}`} style={{ top: (top - first) * PX, height: h }}>
-            <button type="button" className="grip" aria-label={`Move ${name(p)}. Use the up and down arrow keys.`} onPointerDown={(e) => start(e, p, 'grip')} onKeyDown={(e) => keys(e, p, false)}><span><Icon size={18} aria-label={label} /></span>{h >= 80 && <GripVertical size={16} aria-hidden />}</button>
+            <button type="button" className="grip" aria-label={`Move ${name(p)}. Use the up and down arrow keys.`} onPointerDown={(e) => start(e, p, 'grip')} onKeyDown={(e) => keys(e, p, false)}><span><Icon size={18} aria-label={label} /></span>{h >= 84 && <GripVertical size={16} aria-hidden />}</button>
             <button type="button" className="body" onPointerDown={(e) => start(e, p, 'body')} onClick={() => onOpen(p)}>
               <strong lang={p.title ? undefined : 'zh-CN'}>{name(p)}</strong>
               {p.title && p.titleZh && <span className="zh" lang="zh-CN">{p.titleZh}</span>}

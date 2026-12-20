@@ -7,7 +7,7 @@ export interface PlanData extends Base {
   title: string; titleZh: string; place: string; placeZh: string; notes: string; done: boolean; doneBy?: string;
 }
 export interface CommentData extends Base { tripId: string; planId: string; text: string; name: string; at: number }
-export interface PersonData extends Base { name: string }
+export interface PersonData extends Base { name: string; host?: boolean; removed?: boolean }
 export interface Kinds { trip: TripData; plan: PlanData; comment: CommentData; person: PersonData }
 export type Kind = keyof Kinds;
 export type Item = { [K in Kind]: { id: string; kind: K; data: Kinds[K] } }[Kind];
