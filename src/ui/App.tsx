@@ -10,6 +10,8 @@ import { useAutoUpdate } from '../state/useOffline';
 import { CATEGORIES } from './categories';
 import { DayBoard } from './DayBoard';
 import { FamilyTab, JoinSheet, StartSheet } from './Family';
+import { AddIcon, insideAnotherApp, isApple, isInstalled, Welcome } from './Invite';
+import { readInvite } from '../data/family';
 import { Header } from './Header';
 import { MapTab } from './MapTab';
 import { Overview } from './Overview';
@@ -34,13 +36,14 @@ export function App() {
   useAutoUpdate();
   const { trip, plans, comments, me } = app;
   const [tab, setTab] = useState<Tab>('plan'), [day, setDay] = useState<number | null>(0), [over, setOver] = useState<number | null>(null);
-  const [open, setOpen] = useState<Open>(() => (location.hash.startsWith('#join=') ? { kind: 'join', link: location.href } : null));
+  const [open, setOpen] = useState<Open>(null);
+  const [invite, setInvite] = useState(() => readInvite(location.hash)), [noIcon, setNoIcon] = useState(false);
   const [hint, setHint] = useState(() => remember('tc-hint') !== 'done');
   const scroller = useRef<HTMLElement>(null);
   const talk = useMemo(() => { const m = new Map<string, number>(); for (const c of comments) m.set(c.planId, (m.get(c.planId) ?? 0) + 1); return m; }, [comments]);
 
   useEffect(() => { // an invite opened while the app is already running
-    const look = () => { if (location.hash.startsWith('#join=')) setOpen({ kind: 'join', link: location.href }); };
+    const look = () => { const f = readInvite(location.hash); if (f) setInvite(f); };
     addEventListener('hashchange', look); return () => removeEventListener('hashchange', look);
   }, []);
   useEffect(() => { if (trip) { const i = todayIndex(trip); setDay(i >= 0 && i < trip.dayCount ? i : trip.isSample ? 1 : 0); } }, [trip?.id]);
@@ -52,7 +55,13 @@ export function App() {
   if (app.fatal) return <main className="blank"><h1>Your trips couldn't be opened</h1><p>Close the app and open it again. Nothing has been deleted.</p></main>;
   if (!app.ready) return <main className="blank" aria-busy="true" />;
 
-  const close = () => { setOpen(null); if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
+  // An iPhone icon made from an invite opens with that invite every time, so one already used or turned down is ignored.
+  const used = (code: string) => { remember('tc-invite', code); setInvite(null); if (!(isApple && isInstalled())) history.replaceState(null, '', location.pathname + location.search); };
+  const asked = invite && app.family?.code !== invite.code && !(isInstalled() && remember('tc-invite') === invite.code);
+  if (asked && !isInstalled() && !noIcon && (isApple || insideAnotherApp)) return <AddIcon onSkip={() => setNoIcon(true)} />;
+  if (asked && !app.family && !app.trips.some((t) => !t.isSample)) return <Welcome app={app} family={invite} onSkip={() => used(invite.code)} onDone={() => { used(invite.code); setTab('plan'); say("You're in"); }} />;
+  if (asked && !open) setOpen({ kind: 'join', link: location.href }); // this phone has trips of its own: ask what to do with them
+  const close = () => { if (open?.kind === 'join' && invite) used(invite.code); setOpen(null); };
   /** Saves changes and offers Undo, which puts back only the fields that changed. */
   async function act(ops: Op[], text: string) {
     const back = ops.map((o) => { const was = plans.find((p) => p.id === o.id) as unknown as Record<string, unknown> | undefined; return { ...o, patch: Object.fromEntries(Object.keys(o.patch).map((k) => [k, was?.[k] ?? (k === 'deleted' ? !o.patch[k] : null)])) }; });
@@ -111,6 +120,7 @@ export function App() {
   return (
     <div className="app">
       {trip ? <Header trip={trip} plans={plans} day={day} over={over} showDays={tab === 'plan' || tab === 'map'} onDay={setDay} onTrip={() => setOpen({ kind: 'trip' })} /> : <header className="top"><div className="top-row"><h1>Trip Companion</h1></div></header>}
+      {trip?.isSample && !app.family && tab !== 'family' && import.meta.env.MODE !== 'single' && <div className="hintbar join"><p>This is a sample. Did your family invite you?</p><button type="button" onClick={() => setOpen({ kind: 'join', link: readInvite(location.hash) ? location.href : '' })}>Join them</button></div>}
       {tab === 'plan' && trip && day !== null && hint && <div className="hintbar"><p>Hold a bubble, then drag it up or down. Pull its bottom edge to give it more or less time.</p><button type="button" onClick={() => { remember('tc-hint', 'done'); setHint(false); }}>Got it</button></div>}
       <main ref={scroller}>
         {!app.durable && <p className="notice">Changes won't be kept. This browser has blocked storage.</p>}
@@ -123,7 +133,7 @@ export function App() {
           <ul className="ideas">{ideas.map((p) => { const { tone, Icon, label } = CATEGORIES[p.category]; return <li key={p.id} className={`tone-${tone}`}>
             <button type="button" className="idea" onClick={() => setOpen({ kind: 'view', id: p.id })}><span className="dot"><Icon size={17} aria-label={label} /></span><span><strong>{p.title || p.titleZh}</strong>{p.title && p.titleZh && <span className="zh" lang="zh-CN">{p.titleZh}</span>}{p.notes && <span className="note">{p.notes}</span>}</span></button>
             <button type="button" className="btn" onClick={() => edit(p, true)}>Add to a day</button></li>; })}</ul></section>}
-        {tab === 'family' && <FamilyTab app={app} say={tell} onStart={() => setOpen({ kind: 'start' })} onJoin={() => setOpen({ kind: 'join', link: '' })} onOpen={(id) => setOpen({ kind: 'view', id })} />}
+        {tab === 'family' && <FamilyTab app={app} say={tell} onStart={() => setOpen({ kind: 'start' })} onJoin={() => setOpen({ kind: 'join', link: readInvite(location.hash) ? location.href : '' })} onOpen={(id) => setOpen({ kind: 'view', id })} />}
       </main>
       {trip && tab !== 'family' && tab !== 'map' && <button type="button" className="fab" onClick={() => add(tab === 'ideas' ? null : day ?? 0)} aria-label={tab === 'ideas' ? 'Add an idea' : 'Add a plan'}><Plus size={28} /></button>}
       <nav className="tabs" aria-label="Main">{TABS.map(([id, label, Icon]) => <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}><span><Icon size={23} aria-hidden />{id === 'family' && app.trouble && <i aria-label="Not connected" />}</span>{label}</button>)}</nav>

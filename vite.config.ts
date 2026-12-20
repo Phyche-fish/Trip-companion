@@ -18,6 +18,11 @@ const selfOnly: Plugin = {
   ],
 };
 
+// An iPhone icon opens the address it was made from only when the page has no
+// manifest. That address holds the invite, so the manifest is added later, in
+// main.tsx, and only on other phones.
+const noManifestLink: Plugin = { name: 'no-manifest-link', apply: 'build', enforce: 'post', transformIndexHtml: { order: 'post', handler: (html) => html.replace(/\s*<link rel="manifest"[^>]*>/, '') } };
+
 export default defineConfig(({ mode }) => {
   const single = mode === 'single';
   return {
@@ -48,6 +53,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
       }),
+      noManifestLink,
     ],
   };
 });

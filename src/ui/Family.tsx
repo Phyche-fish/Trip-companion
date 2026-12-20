@@ -4,6 +4,7 @@ import type { Comment, Family, Plan } from '../domain/types';
 import { checkProject, EXPLAIN, inviteLink, readInvite, SyncError } from '../data/family';
 import type { AppState } from '../state/useApp';
 import { ago, Face } from './PlanSheet';
+import { isApple, isInstalled, Qr } from './Invite';
 import { Sheet } from './Sheet';
 
 const PREVIEW = import.meta.env.MODE === 'single';
@@ -13,10 +14,10 @@ async function toClipboard(text: string) { try { await navigator.clipboard.write
 
 export function FamilyTab({ app, say, onStart, onJoin, onOpen }: { app: AppState; say: (t: string) => void; onStart: () => void; onJoin: () => void; onOpen: (id: string) => void }) {
   const { family, people, me, trouble, waiting, comments, plans } = app;
-  const [name, setName] = useState(me.name), [sure, setSure] = useState(false), [out, setOut] = useState(''), [link, setLink] = useState('');
+  const [name, setName] = useState(me.name), [sure, setSure] = useState(false), [out, setOut] = useState(''), [link, setLink] = useState(''), [qr, setQr] = useState(false);
   async function invite(f: Family) {
     const url = inviteLink(f, base());
-    if (navigator.share) { try { await navigator.share({ title: 'Our trip plan', url }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; } }
+    if (navigator.share) { try { await navigator.share({ title: 'Our trip plan', text: 'Join our trip plan. Open this link and follow the steps. 加入我们的旅行计划，打开链接按步骤操作。', url }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; } }
     if (await toClipboard(url)) say('Invite link copied'); else setLink(url);
   }
   const host = people.some((p) => p.host), iAmHost = people.some((p) => p.id === me.id && p.host);
@@ -36,6 +37,8 @@ export function FamilyTab({ app, say, onStart, onJoin, onOpen }: { app: AppState
           {out === p.id && <div className="confirm"><p>Remove {p.name}? The plan disappears from their phone. Their comments stay, and they can come back with the family link.</p><div className="foot-row"><button type="button" className="btn" onClick={() => setOut('')}>Keep</button><button type="button" className="btn danger" onClick={async () => { if (await app.removePerson(p.id)) { setOut(''); say(`${p.name} was removed`); } }}>Remove</button></div></div>}</li>)}</ul>
         {!host && people.some((p) => p.id === me.id) && <div className="stack"><button type="button" className="btn" onClick={async () => { if (await app.beHost()) say("You're the host"); }}>Make me the host</button><p className="hint">The host can remove people. Only the person organising the trip should tap this.</p></div>}
         <div className="stack"><button type="button" className="btn primary" onClick={() => invite(family)}>Invite someone</button>
+          <button type="button" className="btn" aria-expanded={qr} onClick={() => setQr(!qr)}>{qr ? 'Hide the QR code' : 'Show a QR code'}</button>
+          {qr && <><Qr text={inviteLink(family, base())} /><p className="hint">With someone now? They point their phone's Camera at this and follow the steps on their screen.</p></>}
           {link && <label>Copy this link<textarea readOnly rows={4} value={link} onFocus={(e) => e.target.select()} /></label>}
           <p className="hint">Anyone with the link can see and change the plan, so only send it to family.</p></div>
       </>}
@@ -56,7 +59,7 @@ const Name = ({ value, set }: { value: string; set: (s: string) => void }) => <l
 export function JoinSheet({ app, link, onClose, onDone }: { app: AppState; link: string; onClose: () => void; onDone: () => void }) {
   const [text, setText] = useState(link), [name, setName] = useState(app.me.name), [bring, setBring] = useState(false), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const own = app.trips.filter((t) => !t.isSample).length;
-  const safari = /iPhone|iPad/.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches;
+  const safari = isApple && !isInstalled();
   async function join() {
     const f = readInvite(text);
     if (!f) return setError("That isn't a complete family link. Copy the whole link and paste it again.");
@@ -66,8 +69,9 @@ export function JoinSheet({ app, link, onClose, onDone }: { app: AppState; link:
   }
   return (
     <Sheet title="Join your family" onClose={onClose} footer={<>{error && <p className="error" role="alert">{error}</p>}<div className="foot-row"><button type="button" className="btn primary" onClick={join} disabled={busy}>{busy ? 'Joining' : 'Join'}</button></div></>}>
-      {safari && <p className="notice-box">For an app icon, do this first: tap Share, then Add to Home Screen. Open the new icon, go to Family, and paste the same link there.</p>}
+      {safari && <p className="notice-box">For an app icon, do this first: tap Share, then Add to Home Screen. Then join from the new icon.</p>}
       <label>Family link<textarea rows={3} value={text} onChange={(e) => { setText(e.target.value); setError(''); }} autoComplete="off" autoCapitalize="off" spellCheck={false} /></label>
+      {!text && !!navigator.clipboard?.readText && <button type="button" className="btn" onClick={async () => { try { setText(await navigator.clipboard.readText()); } catch { setError('Press and hold the box, then tap Paste.'); } }}>Paste the link I copied</button>}
       <Name value={name} set={(s) => { setName(s); setError(''); }} />
       {own > 0 && <label className="switch"><span>Bring my trips<small>{bring ? 'Your family will see them too' : `${own === 1 ? 'The trip' : `The ${own} trips`} on this phone will be removed`}</small></span><input type="checkbox" role="switch" checked={bring} onChange={(e) => setBring(e.target.checked)} /></label>}
     </Sheet>
