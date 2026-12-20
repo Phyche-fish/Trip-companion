@@ -134,8 +134,11 @@ export function useApp(say: (text: string) => void) {
     put({ me, family: f, items: await cur.store.items() });
   };
   const join = async (f: Family, name: string, bringMine: boolean) => {
-    const cur = ref.current!, me = { ...cur.me, name: name.trim() };
-    const r = await exchange(f, 0, []);
+    const cur = ref.current!, r = await exchange(f, 0, []);
+    // The same name means the same person, so using a second phone or adding an icon doesn't list them twice.
+    const same = (s: string) => s.trim().toLocaleLowerCase();
+    const known = r.items.find((i) => i.kind === 'person' && !i.data.deleted && same(i.data.name) === same(name));
+    const me = { id: known?.id ?? cur.me.id, name: name.trim() };
     const sample = new Set(cur.items.filter((i) => i.kind === 'trip' && i.data.isSample).map((i) => i.id));
     const mine = bringMine ? cur.items.filter((i) => i.kind !== 'person' && !i.data.deleted && !(i.kind === 'trip' ? sample.has(i.id) : sample.has(i.data.tripId))) : [];
     await cur.store.reset(r.items, { me, family: f, since: r.rev });

@@ -23,8 +23,8 @@ export function Qr({ text }: { text: string }) {
   return <svg className="qr" viewBox={`0 0 ${n} ${n}`} role="img" aria-label="QR code with the invite link" shapeRendering="crispEdges"><path fill="#fff" d={`M0 0h${n}v${n}H0z`} /><path fill="#000" d={d} /></svg>;
 }
 
-/** Shown in Safari. The icon made from this page keeps the invite, so nobody has to paste anything. */
-export function AddIcon({ onSkip }: { onSkip: () => void }) {
+/** Optional, opened from the Family tab. The icon made from this page keeps the invite, so nobody has to paste anything. */
+export function AddIcon({ onBack }: { onBack: () => void }) {
   const [copied, setCopied] = useState(false);
   const copy = <button type="button" className="btn" onClick={async () => { try { await navigator.clipboard.writeText(location.href); setCopied(true); } catch { /* the address bar still works */ } }}><Copy size={18} aria-hidden /> {copied ? 'Link copied 已复制' : 'Copy the link 复制链接'}</button>;
   return <main className="welcome">
@@ -35,12 +35,13 @@ export function AddIcon({ onSkip }: { onSkip: () => void }) {
         <li><b>2</b><p>Choose <strong>Open in {browser}</strong> or <strong>Open in Browser</strong> <SquareArrowOutUpRight size={18} aria-hidden /><span lang="zh-CN">选择“在浏览器打开”</span></p></li></ol>
       <p className="hint">Can't find it? Copy the link and paste it into {browser}.<span lang="zh-CN">找不到？复制链接，粘贴到 {browser}。</span></p>{copy}
     </> : <>
-      <h1>Join the family trip<span lang="zh-CN">加入家庭旅行计划</span></h1>
+      <h1>Add an icon<span lang="zh-CN">添加到主屏幕</span></h1>
       <ol><li><b>1</b><p>Tap <strong>Share</strong> <Share size={19} aria-hidden /> in Safari. If you can't see it, tap ⋯ first.<span lang="zh-CN">点 Safari 的“共享”按钮。看不到就先点 ⋯</span></p></li>
         <li><b>2</b><p>Scroll down and tap <strong>Add to Home Screen</strong> <Plus size={19} aria-hidden />, then <strong>Add</strong>.<span lang="zh-CN">往下滑，点“添加到主屏幕”，再点“添加”</span></p></li>
-        <li><b>3</b><p>Open the new <strong>Trip</strong> icon and type your name.<span lang="zh-CN">打开新的 Trip 图标，输入名字</span></p></li></ol>
-      {copy}<button type="button" className="quiet" onClick={onSkip}>Use it in Safari without an icon<span lang="zh-CN">不加图标，直接使用</span></button>
+        <li><b>3</b><p>Open the new <strong>Trip</strong> icon and type the same name.<span lang="zh-CN">打开新的 Trip 图标，输入同样的名字</span></p></li></ol>
+      {copy}
     </>}
+    <button type="button" className="quiet" onClick={onBack}>Back to the plan<span lang="zh-CN">返回</span></button>
   </main>;
 }
 
