@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import setup from '../../supabase/setup.sql?raw';
 import type { Comment, Family, Plan } from '../domain/types';
-import { checkProject, EXPLAIN, inviteLink, readInvite, SyncError } from '../data/family';
+import { checkProject, EXPLAIN, inviteLink, readInvite, SyncError, withName } from '../data/family';
 import type { AppState } from '../state/useApp';
 import { ago, Face } from './PlanSheet';
-import { isApple, isInstalled, Qr } from './Invite';
+import { insideAnotherApp, isApple, isInstalled, Qr, useInstallOffer } from './Invite';
 import { Sheet } from './Sheet';
 
 const PREVIEW = import.meta.env.MODE === 'single';
@@ -14,7 +14,7 @@ async function toClipboard(text: string) { try { await navigator.clipboard.write
 
 export function FamilyTab({ app, say, onStart, onJoin, onOpen, onIcon }: { onIcon: (link: string) => void; app: AppState; say: (t: string) => void; onStart: () => void; onJoin: () => void; onOpen: (id: string) => void }) {
   const { family, people, me, trouble, waiting, comments, plans } = app;
-  const [name, setName] = useState(me.name), [sure, setSure] = useState(false), [out, setOut] = useState(''), [link, setLink] = useState(''), [qr, setQr] = useState(false);
+  const [name, setName] = useState(me.name), [sure, setSure] = useState(false), [out, setOut] = useState(''), [link, setLink] = useState(''), [qr, setQr] = useState(false), installable = useInstallOffer();
   async function invite(f: Family) {
     const url = inviteLink(f, base());
     if (navigator.share) { try { await navigator.share({ title: 'Our trip plan', text: 'Join our trip plan. Open this link and type your name. 加入我们的旅行计划，打开链接，输入名字就行。', url }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; } }
@@ -46,7 +46,7 @@ export function FamilyTab({ app, say, onStart, onJoin, onOpen, onIcon }: { onIco
       {recent.length === 0 ? <p className="lede">Open a plan to write the first one.</p>
         : <ul className="comments feed">{recent.map((c) => <li key={c.id}><button type="button" onClick={() => onOpen(c.planId)}><Face name={c.name} /><div><b>{c.name}</b> <time>{ago(c.at)}</time><p>{c.text}</p><small>{titleOf(c)}</small></div></button></li>)}</ul>}
       {family && <><h2>On this phone</h2>
-        {isApple && !isInstalled() && <div className="stack"><button type="button" className="btn" onClick={() => onIcon(inviteLink(family, base()))}>Add an icon to my Home Screen</button><p className="hint">Optional. You can also keep opening the link you were sent.</p></div>}
+        {!isInstalled() && (isApple || insideAnotherApp || installable) && <div className="stack"><button type="button" className="btn" onClick={() => onIcon(withName(inviteLink(family, base()), me.name))}>Get the app on this phone</button><p className="hint">Adds a Trip icon to your Home Screen that opens full screen.</p></div>}
         <form className="stack" onSubmit={async (e) => { e.preventDefault(); if (name.trim()) { await app.rename(name); say('Name saved'); } }}>
           <div className="row end"><label className="grow">Your name<input value={name} maxLength={30} onChange={(e) => setName(e.target.value)} /></label><button type="submit" className="btn" disabled={!name.trim() || name.trim() === me.name}>Save</button></div></form>
         {sure ? <div className="confirm"><p>This phone keeps a copy of the plan but stops sending and receiving changes.{waiting > 0 && ' Some of your changes have not been sent yet.'}</p><div className="foot-row"><button type="button" className="btn" onClick={() => setSure(false)}>Keep sharing</button><button type="button" className="btn danger" onClick={async () => { await app.leave(); setSure(false); say('This phone stopped sharing'); }}>Stop sharing</button></div></div>

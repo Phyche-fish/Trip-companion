@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import qrcode from 'qrcode-generator';
-import { Copy, Plus, Share, SquareArrowOutUpRight } from 'lucide-react';
+import { Compass, Copy, Ellipsis, Share, SquarePlus } from 'lucide-react';
 import type { Family } from '../domain/types';
 import { EXPLAIN, SyncError } from '../data/family';
 import type { AppState } from '../state/useApp';
@@ -23,39 +23,59 @@ export function Qr({ text }: { text: string }) {
   return <svg className="qr" viewBox={`0 0 ${n} ${n}`} role="img" aria-label="QR code with the invite link" shapeRendering="crispEdges"><path fill="#fff" d={`M0 0h${n}v${n}H0z`} /><path fill="#000" d={d} /></svg>;
 }
 
-/** Optional, opened from the Family tab. The icon made from this page keeps the invite, so nobody has to paste anything. */
+interface InstallEvent extends Event { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> }
+let offer: InstallEvent | null = null;
+/** Android offers one-tap installing. Keep the offer until someone wants it. */
+export function watchInstall() {
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); offer = e as InstallEvent; dispatchEvent(new Event('tc-install')); });
+  addEventListener('appinstalled', () => { offer = null; dispatchEvent(new Event('tc-install')); });
+}
+export function useInstallOffer() {
+  const [can, setCan] = useState(!!offer);
+  useEffect(() => { const f = () => setCan(!!offer); f(); addEventListener('tc-install', f); return () => removeEventListener('tc-install', f); }, []);
+  return can;
+}
+
+/** Turns the page into an app. The icon made here keeps the invite and the name, so it opens straight to the plan. */
 export function AddIcon({ onBack }: { onBack: () => void }) {
-  const [copied, setCopied] = useState(false);
-  const copy = <button type="button" className="btn" onClick={async () => { try { await navigator.clipboard.writeText(location.href); setCopied(true); } catch { /* the address bar still works */ } }}><Copy size={18} aria-hidden /> {copied ? 'Link copied 已复制' : 'Copy the link 复制链接'}</button>;
+  const [copied, setCopied] = useState(false), can = useInstallOffer();
+  if (can && !insideAnotherApp) return <main className="welcome"><img src="./icon.svg" alt="" width="96" height="96" />
+    <h1>Get the app<span lang="zh-CN">安装应用</span></h1>
+    <button type="button" className="btn primary" onClick={async () => { const e = offer; if (!e) return onBack(); await e.prompt(); await e.userChoice; offer = null; onBack(); }}>Install 安装</button>
+    <button type="button" className="quiet" onClick={onBack}>Not now<span lang="zh-CN">以后再说</span></button></main>;
   return <main className="welcome">
     <img src="./icon.svg" alt="" width="76" height="76" />
     {insideAnotherApp ? <>
-      <h1>Open this in {browser}<span lang="zh-CN">请用 {browser} 打开</span></h1>
-      <ol><li><b>1</b><p>Tap the menu in the corner, often shown as ⋯<span lang="zh-CN">点右上角的 ⋯</span></p></li>
-        <li><b>2</b><p>Choose <strong>Open in {browser}</strong> or <strong>Open in Browser</strong> <SquareArrowOutUpRight size={18} aria-hidden /><span lang="zh-CN">选择“在浏览器打开”</span></p></li></ol>
-      <p className="hint">Can't find it? Copy the link and paste it into {browser}.<span lang="zh-CN">找不到？复制链接，粘贴到 {browser}。</span></p>{copy}
+      <h1>To get the app, open this in {browser}<span lang="zh-CN">请用 {browser} 打开来安装</span></h1>
+      <div className="do"><b>1</b><span className="key"><Ellipsis size={26} aria-hidden /></span><p>Tap the corner menu<span lang="zh-CN">点右上角菜单</span></p></div>
+      <div className="do"><b>2</b><span className="key"><Compass size={26} aria-hidden /></span><p>Open in {browser}<span lang="zh-CN">在浏览器打开</span></p></div>
+      <button type="button" className="btn" onClick={async () => { try { await navigator.clipboard.writeText(location.href); setCopied(true); } catch { /* the menu still works */ } }}><Copy size={18} aria-hidden /> {copied ? `Now paste it in ${browser} 已复制` : 'Or copy the link 复制链接'}</button>
     </> : <>
-      <h1>Add an icon<span lang="zh-CN">添加到主屏幕</span></h1>
-      <ol><li><b>1</b><p>Tap <strong>Share</strong> <Share size={19} aria-hidden /> in Safari. If you can't see it, tap ⋯ first.<span lang="zh-CN">点 Safari 的“共享”按钮。看不到就先点 ⋯</span></p></li>
-        <li><b>2</b><p>Scroll down and tap <strong>Add to Home Screen</strong> <Plus size={19} aria-hidden />, then <strong>Add</strong>.<span lang="zh-CN">往下滑，点“添加到主屏幕”，再点“添加”</span></p></li>
-        <li><b>3</b><p>Open the new <strong>Trip</strong> icon and type the same name.<span lang="zh-CN">打开新的 Trip 图标，输入同样的名字</span></p></li></ol>
-      {copy}
+      <h1>Get the app<span lang="zh-CN">安装应用</span></h1>
+      <div className="do"><b>1</b><span className="key"><Share size={26} aria-hidden /></span><p>Share<span lang="zh-CN">共享</span></p></div>
+      <p className="hint">At the bottom or top of Safari. Can't see it? Tap ⋯ first.<span lang="zh-CN">在 Safari 底部或顶部。看不到？先点 ⋯</span></p>
+      <div className="do"><b>2</b><span className="key"><SquarePlus size={26} aria-hidden /></span><p>Add to Home Screen<span lang="zh-CN">添加到主屏幕</span></p></div>
+      <p className="hint">Scroll down the list to find it, then tap Add.<span lang="zh-CN">往下滑就能找到，再点“添加”</span></p>
+      <p className="then">Then close Safari and open <strong>Trip</strong> from your Home Screen.<span lang="zh-CN">然后从主屏幕打开 Trip。</span></p>
     </>}
-    <button type="button" className="quiet" onClick={onBack}>Back to the plan<span lang="zh-CN">返回</span></button>
+    <button type="button" className="quiet" onClick={onBack}>Not now<span lang="zh-CN">以后再说</span></button>
   </main>;
 }
 
-export function Welcome({ app, family, onDone, onSkip }: { app: AppState; family: Family; onDone: () => void; onSkip: () => void }) {
-  const [name, setName] = useState(app.me.name), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+export function Welcome({ app, family, known, onDone, onSkip }: { app: AppState; family: Family; known: string; onDone: (name: string) => void; onSkip: () => void }) {
+  const [name, setName] = useState(known || app.me.name), [error, setError] = useState(''), [busy, setBusy] = useState(!!known);
+  async function go() {
+    if (!name.trim()) return setError('Type your name first. 请先输入名字。');
+    setBusy(true); setError('');
+    try { await app.join(family, name, false); onDone(name.trim()); } catch (x) { setError(x instanceof SyncError && x.why === 'offline' ? "Can't connect right now. Check your internet and try again. 无法连接，请检查网络后再试。" : EXPLAIN[x instanceof SyncError ? x.why : 'server']); setBusy(false); }
+  }
+  const began = useRef(false);
+  useEffect(() => { if (known && !began.current) { began.current = true; void go(); } }, []);
+  if (known && busy) return <main className="welcome" aria-busy="true"><img src="./icon.svg" alt="" width="96" height="96" /><h1>Opening your trip<span lang="zh-CN">正在打开行程</span></h1></main>;
   return <main className="welcome"><img src="./icon.svg" alt="" width="76" height="76" />
     <h1>What's your name?<span lang="zh-CN">你叫什么名字？</span></h1>
     <p className="hint">Your family will see it next to your comments and changes.<span lang="zh-CN">家人会在你的留言和修改旁看到它。</span></p>
-    <form onSubmit={async (e) => {
-      e.preventDefault();
-      if (!name.trim()) return setError('Type your name first. 请先输入名字。');
-      setBusy(true);
-      try { await app.join(family, name, false); onDone(); } catch (x) { setError(x instanceof SyncError && x.why === 'offline' ? "Can't connect right now. Check your internet and try again. 无法连接，请检查网络后再试。" : EXPLAIN[x instanceof SyncError ? x.why : 'server']); setBusy(false); }
-    }}>
+    <form onSubmit={(e) => { e.preventDefault(); void go(); }}>
       <input aria-label="Your name" value={name} maxLength={30} onChange={(e) => { setName(e.target.value); setError(''); }} autoComplete="given-name" enterKeyHint="go" />
       {error && <p className="error" role="alert">{error}</p>}
       <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Joining 正在加入' : 'Join 加入'}</button></form>

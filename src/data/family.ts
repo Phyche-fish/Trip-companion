@@ -19,6 +19,9 @@ export function checkProject(rawUrl: string, rawKey: string): { url: string; key
 
 const b64 = (s: string) => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export const inviteLink = (f: Family, base: string) => `${base}#join=${b64(JSON.stringify([f.url, f.key, f.code]))}`;
+/** The icon's own link also carries the person's name, so it opens straight to the plan. */
+export const withName = (link: string, name: string) => `${link}&name=${encodeURIComponent(name)}`;
+export function readName(text: string) { try { return decodeURIComponent(/#join=[A-Za-z0-9_-]+&name=([^&]+)/.exec(text)?.[1] ?? '').slice(0, 30); } catch { return ''; } }
 export function readInvite(text: string): Family | null {
   const m = /#join=([A-Za-z0-9_-]+)/.exec(text);
   if (!m) return null;

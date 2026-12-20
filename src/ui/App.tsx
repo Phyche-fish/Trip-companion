@@ -10,8 +10,8 @@ import { useAutoUpdate } from '../state/useOffline';
 import { CATEGORIES } from './categories';
 import { DayBoard } from './DayBoard';
 import { FamilyTab, JoinSheet, StartSheet } from './Family';
-import { AddIcon, isApple, isInstalled, Welcome } from './Invite';
-import { readInvite } from '../data/family';
+import { AddIcon, insideAnotherApp, isApple, useInstallOffer, isInstalled, Welcome } from './Invite';
+import { inviteLink, readInvite, readName, withName } from '../data/family';
 import { Header } from './Header';
 import { MapTab } from './MapTab';
 import { Overview } from './Overview';
@@ -37,7 +37,7 @@ export function App() {
   const { trip, plans, comments, me } = app;
   const [tab, setTab] = useState<Tab>('plan'), [day, setDay] = useState<number | null>(0), [over, setOver] = useState<number | null>(null);
   const [open, setOpen] = useState<Open>(null);
-  const [invite, setInvite] = useState(() => readInvite(location.hash)), [icon, setIcon] = useState(false);
+  const [invite, setInvite] = useState(() => readInvite(location.hash)), [icon, setIcon] = useState(false), installable = useInstallOffer();
   const [hint, setHint] = useState(() => remember('tc-hint') !== 'done');
   const scroller = useRef<HTMLElement>(null);
   const talk = useMemo(() => { const m = new Map<string, number>(); for (const c of comments) m.set(c.planId, (m.get(c.planId) ?? 0) + 1); return m; }, [comments]);
@@ -57,9 +57,14 @@ export function App() {
 
   // An iPhone icon made from an invite opens with that invite every time, so one already used or turned down is ignored.
   const used = (code: string) => { remember('tc-invite', code); setInvite(null); if (!(isApple && isInstalled())) history.replaceState(null, '', location.pathname + location.search); };
+  /** The address must hold the invite while the icon is being made. */
+  const getApp = (link: string) => { history.replaceState(null, '', link); setIcon(true); };
   const asked = invite && app.family?.code !== invite.code && !(isInstalled() && remember('tc-invite') === invite.code);
   if (icon && app.family) return <AddIcon onBack={() => { setIcon(false); history.replaceState(null, '', location.pathname + location.search); }} />;
-  if (asked && !app.family && !app.trips.some((t) => !t.isSample)) return <Welcome app={app} family={invite} onSkip={() => used(invite.code)} onDone={() => { used(invite.code); setTab('plan'); say("You're in"); }} />;
+  if (asked && !app.family && !app.trips.some((t) => !t.isSample)) return <Welcome app={app} family={invite} known={readName(location.hash)} onSkip={() => used(invite.code)} onDone={(name) => {
+    used(invite.code); setTab('plan'); say("You're in");
+    if (!isInstalled() && (isApple || insideAnotherApp || installable)) getApp(withName(inviteLink(invite, location.origin + location.pathname), name));
+  }} />;
   if (asked && !open) setOpen({ kind: 'join', link: location.href }); // this phone has trips of its own: ask what to do with them
   const close = () => { if (open?.kind === 'join' && invite) used(invite.code); setOpen(null); };
   /** Saves changes and offers Undo, which puts back only the fields that changed. */
@@ -133,7 +138,7 @@ export function App() {
           <ul className="ideas">{ideas.map((p) => { const { tone, Icon, label } = CATEGORIES[p.category]; return <li key={p.id} className={`tone-${tone}`}>
             <button type="button" className="idea" onClick={() => setOpen({ kind: 'view', id: p.id })}><span className="dot"><Icon size={17} aria-label={label} /></span><span><strong>{p.title || p.titleZh}</strong>{p.title && p.titleZh && <span className="zh" lang="zh-CN">{p.titleZh}</span>}{p.notes && <span className="note">{p.notes}</span>}</span></button>
             <button type="button" className="btn" onClick={() => edit(p, true)}>Add to a day</button></li>; })}</ul></section>}
-        {tab === 'family' && <FamilyTab onIcon={(link) => { history.replaceState(null, '', link); setIcon(true); }} app={app} say={tell} onStart={() => setOpen({ kind: 'start' })} onJoin={() => setOpen({ kind: 'join', link: readInvite(location.hash) ? location.href : '' })} onOpen={(id) => setOpen({ kind: 'view', id })} />}
+        {tab === 'family' && <FamilyTab onIcon={getApp} app={app} say={tell} onStart={() => setOpen({ kind: 'start' })} onJoin={() => setOpen({ kind: 'join', link: readInvite(location.hash) ? location.href : '' })} onOpen={(id) => setOpen({ kind: 'view', id })} />}
       </main>
       {trip && tab !== 'family' && tab !== 'map' && <button type="button" className="fab" onClick={() => add(tab === 'ideas' ? null : day ?? 0)} aria-label={tab === 'ideas' ? 'Add an idea' : 'Add a plan'}><Plus size={28} /></button>}
       <nav className="tabs" aria-label="Main">{TABS.map(([id, label, Icon]) => <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}><span><Icon size={23} aria-hidden />{id === 'family' && app.trouble && <i aria-label="Not connected" />}</span>{label}</button>)}</nav>
