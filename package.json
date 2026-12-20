@@ -1,14 +1,14 @@
 {
   "name": "trip-companion",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --root . --config tests/vitest.config.ts",
     "build": "tsc --noEmit && vite build",
-    "build:single": "vite build --mode single --outDir dist-single",
+    "build:single": "vite build --mode single",
     "preview": "vite preview",
     "icons": "node scripts/icons.mjs"
   },

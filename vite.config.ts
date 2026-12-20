@@ -21,9 +21,11 @@ const selfOnly: Plugin = {
 export default defineConfig(({ mode }) => {
   const single = mode === 'single';
   return {
+    root: 'web',
+    publicDir: '../public',
     base: './',
     define: { __PREVIEW_TRIP__: JSON.stringify(single && process.env.PREVIEW_TRIP ? readFileSync(process.env.PREVIEW_TRIP, 'utf8') : '') },
-    build: { target: ['safari16.4', 'chrome111'] },
+    build: { target: ['safari16.4', 'chrome111'], outDir: single ? '../dist-single' : '../docs', emptyOutDir: true },
     plugins: [
       react(),
       ...(single ? [viteSingleFile()] : [selfOnly]),

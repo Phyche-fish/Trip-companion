@@ -2,7 +2,7 @@
 A shared family trip planner for the phone's Home Screen. React, TypeScript, Vite, IndexedDB on each phone, Supabase in between.
 
 - `npm install`, `npm run dev`, `npm test`
-- `npm run build` makes `dist/`, the folder to host
+- `npm run build` makes `docs/`, the folder people open. GitHub Pages serves the root, and `index.html` there forwards to `docs/`. Do not change either: phones have saved that address
 - `supabase/setup.sql` is run once in the family's Supabase project
 - `scripts/check.mjs` drives two simulated phones against a real Postgres
 
